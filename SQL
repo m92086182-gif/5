@@ -1,0 +1,107 @@
+-- إنشاء قاعدة البيانات
+CREATE DATABASE IF NOT EXISTS express_sms;
+USE express_sms;
+
+-- جدول المستخدمين (المسؤولين)
+CREATE TABLE users (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    email VARCHAR(100),
+    user_type ENUM('admin', 'client') DEFAULT 'client',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_login TIMESTAMP NULL,
+    is_active BOOLEAN DEFAULT TRUE
+);
+
+-- إضافة المستخدم المسؤول الافتراضي
+INSERT INTO users (username, password, email, user_type) VALUES 
+('Expresssms', '$2y$10$YourHashedPasswordHere', 'admin@expresssms.com', 'admin');
+
+-- جدول العملاء
+CREATE TABLE clients (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    full_name VARCHAR(100),
+    company_name VARCHAR(100),
+    contact_number VARCHAR(20),
+    skype_id VARCHAR(50),
+    address TEXT,
+    country VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- جدول أرقام SMS
+CREATE TABLE sms_numbers (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    client_id INT NOT NULL,
+    number_prefix VARCHAR(10),
+    number_value VARCHAR(20) NOT NULL,
+    range_type ENUM('daily', 'weekly', 'monthly', 'yearly', 'usa', 'uk', 'canada', 'australia', 'germany', 'france'),
+    my_payterm DECIMAL(10,2),
+    my_payout DECIMAL(10,2),
+    limits VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+);
+
+-- جدول إحصائيات SMS
+CREATE TABLE sms_stats (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    client_id INT NOT NULL,
+    sms_number_id INT,
+    date DATE NOT NULL,
+    range_type VARCHAR(50),
+    number VARCHAR(20),
+    cli VARCHAR(20),
+    sms_count INT DEFAULT 0,
+    currency VARCHAR(10),
+    my_payout DECIMAL(10,2),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE,
+    FOREIGN KEY (sms_number_id) REFERENCES sms_numbers(id) ON DELETE SET NULL
+);
+
+-- جدول الـ RateCard
+CREATE TABLE ratecards (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    range_type VARCHAR(50) NOT NULL,
+    prefix VARCHAR(10),
+    test_number VARCHAR(20),
+    currency VARCHAR(10),
+    payout_1 DECIMAL(10,2),
+    payout_2 DECIMAL(10,2),
+    payout_3 DECIMAL(10,2),
+    payout_4 DECIMAL(10,2),
+    payout_5 DECIMAL(10,2),
+    payout_6 DECIMAL(10,2),
+    payout_7 DECIMAL(10,2),
+    payout_8 DECIMAL(10,2),
+    payout_9 DECIMAL(10,2),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- إضافة بيانات الـ RateCard
+INSERT INTO ratecards (range_type, prefix, test_number, currency, payout_1, payout_2, payout_3, payout_4, payout_5, payout_6, payout_7, payout_8, payout_9) VALUES
+('USA', '+1', '555-1234', 'USD', 0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15, 0.10, 0.05),
+('UK', '+44', '20-7946-0853', 'GBP', 0.55, 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15),
+('Canada', '+1', '416-555-1234', 'CAD', 0.50, 0.45, 0.40, 0.35, 0.30, 0.25, 0.20, 0.15, 0.10);
+
+-- جدول لتتبع المستخدمين الذين يضيفون العملاء
+CREATE TABLE user_activity (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    user_id INT NOT NULL,
+    activity_type VARCHAR(50),
+    description TEXT,
+    client_id INT,
+    ip_address VARCHAR(45),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- إضافة فهارس لتحسين الأداء
+CREATE INDEX idx_sms_stats_date ON sms_stats(date);
+CREATE INDEX idx_sms_stats_client ON sms_stats(client_id);
+CREATE INDEX idx_clients_user ON clients(user_id);
+CREATE INDEX idx_sms_numbers_client ON sms_numbers(client_id);
